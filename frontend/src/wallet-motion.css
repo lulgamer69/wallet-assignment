@@ -1,0 +1,164 @@
+.wallet-page-enter { animation: wallet-page-in 420ms cubic-bezier(.2, .75, .25, 1); }
+.value-change { animation: wallet-value-in 260ms ease-out; }
+.home-create-dialog[open] { animation: wallet-popup-in 240ms ease-out; }
+
+@keyframes wallet-page-in {
+  from { opacity: .18; }
+  to { opacity: 1; }
+}
+
+@keyframes wallet-value-in {
+  from { opacity: .3; }
+  to { opacity: 1; }
+}
+
+/* Keep financial text on a stable surface when the wallet is replaced. */
+.shell--dashboard :is(.home-balance, .home-insights, .home-details, .home-move, .home-recent, .transactions-balance) {
+  transition: box-shadow 210ms ease;
+}
+.shell--dashboard .home-card-face { transition: transform 210ms ease, box-shadow 210ms ease; }
+
+.shell--dashboard :is(.primary-button, .segments button, .export-button, .filter-button, .history-pagination button,
+  .home-balance-eye, .home-copy-action button, .home-recent-header a, .home-recent-action, .history-more,
+  .dashboard-nav-toggle, .retry-button, .dashboard-create-wallet, .home-wallet-cancel) {
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease,
+    filter 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+
+.ledger-table tbody tr { transition: background-color 180ms ease; }
+.wallet-form input, .history-controls :is(input, select) { transition: border-color 180ms ease, background-color 180ms ease; }
+.shell--dashboard :is(.wallet-form input, .history-controls input, .history-controls select):focus { border-color: #a1489d; }
+
+.home-balance-eye[aria-label="Show balance"] {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 13%, var(--soft));
+}
+
+/* Slide the selected background under the two buttons in each toggle. */
+.dashboard-theme, .home-move .segments { position: relative; isolation: isolate; }
+.dashboard-theme::before, .home-move .segments::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 3px auto 3px 3px;
+  border-radius: inherit;
+  pointer-events: none;
+  transition: transform 250ms cubic-bezier(.25, .8, .25, 1), background-color 220ms ease;
+}
+
+@media (width > 200px) {
+  .home-move .segments::before {
+    width: calc(50% - 4px);
+    border-radius: 18px;
+    background: var(--home-tab);
+  }
+  .home-move .segments[data-transaction-type="debit"]::before { transform: translateX(calc(100% + 2px)); }
+  .home-move .segments button[aria-pressed="true"] { background: transparent; }
+
+  .dashboard-theme::before {
+    width: calc(50% - 4px);
+    border-radius: 20px;
+    background: #fff0bb;
+  }
+  .dashboard-theme[data-mode="dark"]::before { transform: translateX(calc(100% + 2px)); background: #4a4161; }
+  .dashboard-theme button[aria-label][aria-pressed="true"] { background: transparent; }
+}
+.dashboard-theme svg { transition: transform 220ms ease; }
+.dashboard-theme button[aria-pressed="true"] svg { transform: rotate(-12deg); }
+
+@media (hover: hover) {
+  .shell--dashboard :is(.home-balance, .home-insights, .home-details, .home-move, .home-recent, .transactions-balance):hover {
+    box-shadow: 0 12px 26px #71467132, inset 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent);
+  }
+  .shell--dashboard .home-card-face:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 15px 29px #71467140;
+  }
+  .shell--dashboard :is(.primary-button, .export-button):hover:not(:disabled) { filter: brightness(1.13); }
+  .shell--dashboard :is(.filter-button, .history-pagination button, .home-copy-action button, .home-recent-header a,
+    .home-recent-action, .history-more, .dashboard-nav-toggle, .retry-button, .dashboard-create-wallet):hover:not(:disabled) {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 35%, transparent);
+  }
+  .shell--dashboard :is(.wallet-form input, .history-controls input, .history-controls select):hover { border-color: #aeb6cb; }
+}
+
+.shell--dashboard :is(.primary-button, .segments button, .export-button, .filter-button, .history-pagination button,
+  .home-balance-eye, .home-copy-action button, .home-recent-header a, .home-recent-action, .history-more,
+  .dashboard-nav-toggle, .retry-button, .dashboard-create-wallet, .home-wallet-cancel):active:not(:disabled) {
+  transform: scale(.96);
+  filter: brightness(.9);
+}
+
+.wallet-popup {
+  position: fixed;
+  z-index: 10;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  right: max(8px, env(safe-area-inset-right));
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  width: min(390px, calc(100% - 16px));
+  padding: 13px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--bad);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 12px 30px #15132b30;
+  overflow-wrap: anywhere;
+  animation: wallet-popup-in 190ms ease-out;
+}
+
+.wallet-popup[data-kind="success"] {
+  top: max(12px, env(safe-area-inset-top));
+  right: auto;
+  bottom: auto;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  align-items: center;
+  border-left-color: var(--good);
+}
+.wallet-popup[data-kind="success"] .wallet-popup-symbol {
+  color: var(--good);
+  background: color-mix(in srgb, var(--good) 14%, var(--surface));
+}
+.wallet-popup strong { font-size: .99rem; }
+.wallet-popup p { margin-top: 4px; color: var(--muted); font-size: .9rem; line-height: 1.4; }
+.wallet-popup-symbol {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--bad) 12%, var(--surface));
+  color: var(--bad);
+  font-weight: 750;
+}
+.wallet-popup button { width: 36px; min-height: 36px; border: 0; border-radius: 9px; background: transparent; color: var(--ink); font-size: 1.3rem; }
+.wallet-popup button:hover { background: var(--soft); }
+
+@keyframes wallet-popup-in {
+  from { opacity: .5; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (width <= 240px) {
+  .wallet-popup { grid-template-columns: minmax(0, 1fr); padding: 8px; gap: 4px; }
+  .wallet-popup-symbol { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wallet-page-enter, .value-change, .wallet-popup, .home-create-dialog[open] { animation: none; }
+  .shell--dashboard :is(.home-card-face, .home-balance, .home-insights, .home-details, .home-move, .home-recent,
+    .transactions-balance, .primary-button, .segments button, .export-button, .filter-button,
+    .history-pagination button, .home-balance-eye, .home-copy-action button, .home-recent-header a, .home-recent-action,
+    .history-more, .dashboard-nav-toggle, .retry-button, .dashboard-create-wallet, .home-wallet-cancel),
+  .wallet-form input, .history-controls :is(input, select), .dashboard-theme svg, .ledger-table tbody tr,
+  .dashboard-theme::before, .home-move .segments::before { transition: none; }
+  .shell--dashboard :is(.home-card-face, .primary-button, .segments button, .export-button, .filter-button,
+    .history-pagination button, .home-balance-eye, .home-copy-action button, .home-recent-header a, .home-recent-action,
+    .history-more, .dashboard-nav-toggle, .retry-button, .dashboard-create-wallet, .home-wallet-cancel) { transform: none; }
+}

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wallet · Transactions</title>
+<style>
+  :root {
+    --ink: #111a3d;
+    --muted: #424b70;
+    --canvas: #eae9f7;
+    --surface: #fff;
+    --soft: #ededf6;
+    --line: #dcdfee;
+    --pink: #ed005e;
+    --green: #087d22;
+    --gold: #f4be49;
+    font: 16px "Segoe UI", system-ui, sans-serif;
+    color: var(--ink);
+    background: radial-gradient(ellipse at 25% 35%, #f0edf8, var(--canvas) 75%);
+  }
+  * { box-sizing: border-box; }
+  body { display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: 28px; margin: 0; padding: 24px; }
+  aside, .history, article { background: var(--surface); border-radius: 24px; }
+  aside { padding: 30px 12px; }
+  .brand { display: flex; align-items: center; gap: 14px; margin: 0 14px 48px; font-size: 38px; font-weight: 800; letter-spacing: -.045em; }
+  .mark { display: flex; gap: 5px; transform: skew(-30deg); }
+  .mark i { width: 10px; height: 32px; border-radius: 6px; background: var(--gold); }
+  .mark i + i { background: var(--pink); }
+  nav { display: grid; gap: 12px; }
+  nav div { padding: 14px 20px; font-size: 21px; font-weight: 600; }
+  nav div[aria-current] { border-radius: 14px; color: var(--pink); background: #fce8f3; }
+  nav span { display: inline-block; width: 31px; margin-right: 12px; text-align: center; }
+  main { min-width: 0; }
+  .theme { display: flex; justify-self: end; padding: 3px; margin: 0 4px 16px 0; border-radius: 40px; background: #fff; }
+  .theme span { display: grid; place-items: center; width: 55px; height: 38px; font-size: 24px; border-radius: 32px; }
+  .theme span:first-child { color: var(--pink); background: #fce5f2; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin: 0 4px 18px 12px; }
+  h1, h2, h3, p { margin: 0; }
+  h1 { font-size: 52px; letter-spacing: -.045em; line-height: 1.1; }
+  header p { color: var(--muted); font-size: 22px; margin-top: 8px; }
+  .balance { min-width: 295px; border: 2px solid white; border-radius: 20px; padding: 14px 22px; background: #fcf1f8; }
+  .balance div { border-left: 5px solid var(--gold); padding-left: 18px; color: var(--muted); font-size: 21px; }
+  .balance strong { display: block; font-size: 42px; color: var(--ink); line-height: 1.15; }
+  .period { text-align: right; color: var(--muted); font-size: 14px; margin: 0 4px 8px; }
+  .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
+  article { overflow: hidden; border: 1px solid var(--line); border-radius: 18px; }
+  article h2 { background: var(--soft); padding: 12px 18px; font-size: 20px; }
+  .metric { padding: 15px 18px 14px; }
+  .number { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 11px; margin-bottom: 14px; font-variant-numeric: tabular-nums; }
+  .number strong { font-size: 35px; letter-spacing: -.035em; }
+  .trend { font-size: 15px; color: var(--green); font-weight: 700; white-space: nowrap; }
+  .down { color: #ce3038; }
+  .trend span { color: var(--muted); font-weight: 500; }
+  .bar { display: flex; gap: 4px; height: 36px; }
+  .bar span { flex: var(--share); border-radius: 6px; background: var(--soft); }
+  .bar .in { background: linear-gradient(90deg,#98dc87,var(--green)); }
+  .bar .out { background: linear-gradient(90deg,#ff65a1,var(--pink)); }
+  .labels { display: flex; justify-content: space-between; gap: 8px; margin-top: 7px; color: var(--muted); font-size: 14px; }
+  .labels i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; }
+  .labels .pink { background: var(--pink); }
+  .labels .green { background: var(--green); }
+  .history { padding: 22px 18px 20px; }
+  .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 0 8px; margin-bottom: 24px; }
+  .toolbar h2 { font-size: 33px; letter-spacing: -.035em; }
+  .actions, .pages { display: flex; align-items: center; gap: 14px; }
+  .control { padding: 10px 16px; border-radius: 13px; border: 1px solid #cbd0e6; font-weight: 600; }
+  .search { display: flex; align-items: center; gap: 10px; min-width: 260px; padding: 10px 14px; border: 1px solid #cbd0e6; border-radius: 13px; color: var(--muted); }
+  .search input { width: 100%; border: 0; outline: 0; color: var(--ink); background: transparent; font: inherit; }
+  .search:focus-within { outline: 3px solid #b8499a; outline-offset: 2px; }
+  .empty { display: none; padding: 22px; color: var(--muted); text-align: center; }
+  .primary { background: var(--pink); border-color: var(--pink); color: #fff; }
+  .table { border: 1px solid var(--line); border-radius: 15px; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; text-align: left; font-size: 19px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 14px 18px; }
+  th { background: var(--soft); }
+  td { border-top: 1px solid var(--line); }
+  th:nth-last-child(-n + 2), td:nth-last-child(-n + 2) { text-align: right; }
+  .credit, .debit { border-radius: 30px; padding: 3px 14px; }
+  .credit { background: #dff4d9; color: var(--green); }
+  .debit { background: #fce2e4; color: #ce3038; }
+  .credit-value { color: var(--green); }
+  .debit-value { color: #ce3038; }
+  .pages { justify-content: center; margin-top: 22px; }
+  .disabled { color: #677092; background: #fbfafc; }
+</style>
+<aside>
+  <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i></span>Wallet.</div>
+  <nav aria-label="Main navigation"><div><span aria-hidden="true">▱</span>Wallet</div><div aria-current="page"><span aria-hidden="true">⇄</span>Transactions</div></nav>
+</aside>
+<main>
+  <div class="theme" aria-label="Theme"><span aria-label="Light">☼</span><span aria-label="Dark">☾</span></div>
+  <header>
+    <div><h1>Transactions</h1><p>Demo Wallet · Wallet ID 1</p></div>
+    <div class="balance"><div>Current balance<strong>19.7270</strong></div></div>
+  </header>
+  <p class="period">Dec 2026 vs Nov 2026 · Sample data</p>
+  <section class="cards" aria-label="Monthly summary">
+    <article>
+      <h2>Net change this month</h2>
+      <div class="metric">
+        <div class="number"><strong>19.7270</strong><span class="trend">↑ 23.3% <span>(+3.7270)</span></span></div>
+        <div class="bar" aria-hidden="true"><span class="out" style="--share:12.3"></span><span class="in" style="--share:87.7"></span></div>
+        <div class="labels"><span><i class="pink"></i>Money out 3.2345</span><span><i class="green"></i>Money in 22.9615</span></div>
+      </div>
+    </article>
+    <article>
+      <h2>Money in</h2>
+      <div class="metric">
+        <div class="number"><strong>22.9615</strong><span class="trend">↑ 14.8% <span>(+2.9615)</span></span></div>
+        <div class="bar" aria-hidden="true"><span class="in" style="--share:87.7"></span><span style="--share:12.3"></span></div>
+      </div>
+    </article>
+    <article>
+      <h2>Money out</h2>
+      <div class="metric">
+        <div class="number"><strong>3.2345</strong><span class="trend down">↓ 19.1% <span>(−0.7655)</span></span></div>
+        <div class="bar" aria-hidden="true"><span class="out" style="--share:12.3"></span><span style="--share:87.7"></span></div>
+      </div>
+    </article>
+  </section>
+  <section class="history">
+    <div class="toolbar"><h2>Transaction history</h2><div class="actions"><label class="search"><span aria-hidden="true">⌕</span><input type="search" id="transaction-search" placeholder="Search transactions" aria-label="Search transactions"></label>Sort by <span class="control">Date: newest first　⌄</span><span class="control primary">Export CSV</span></div></div>
+    <div class="table">
+      <table>
+        <thead><tr><th>Description</th><th>Type</th><th>Date &amp; time</th><th>Amount</th><th>Balance after</th></tr></thead>
+        <tbody>
+          <tr><td>Purchase</td><td><span class="debit">Debit</span></td><td>21 Dec 2026, 04:20 PM</td><td class="debit-value">−3.2345</td><td>19.7270</td></tr>
+          <tr><td>Recharge</td><td><span class="credit">Credit</span></td><td>21 Dec 2026, 11:08 AM</td><td class="credit-value">+2.4003</td><td>22.9615</td></tr>
+          <tr><td>Setup</td><td><span class="credit">Credit</span></td><td>20 Dec 2026, 02:30 PM</td><td class="credit-value">+20.5612</td><td>20.5612</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="empty" role="status">No matching transactions.</p>
+    <div class="pages"><span class="control disabled">Previous</span><span class="control primary">Page 1</span><span class="control disabled">Next</span></div>
+  </section>
+</main>
+<script>
+  // Search the visible sample rows as the user types.
+  const search = document.getElementById('transaction-search');
+  const rows = [...document.querySelectorAll('tbody tr')];
+  const empty = document.querySelector('.empty');
+  search.addEventListener('input', () => {
+    const term = search.value.trim().toLocaleLowerCase();
+    let matches = 0;
+    rows.forEach((row) => {
+      const matchesSearch = row.textContent.toLocaleLowerCase().includes(term);
+      row.hidden = !matchesSearch;
+      if (matchesSearch) matches += 1;
+    });
+    empty.style.display = matches ? 'none' : 'block';
+  });
+</script>
+</html>
