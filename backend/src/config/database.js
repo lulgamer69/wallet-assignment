@@ -21,6 +21,9 @@ const pool = mysql.createPool({
   // Use the public key we obtained from MySQL for local password authentication.
   // This lets the driver protect the password without fetching an unknown key.
   serverPublicKey: process.env.DB_SERVER_PUBLIC_KEY,
+  ssl: process.env.DB_SSL === 'true'
+    ? { rejectUnauthorized: true }
+    : undefined,
   // Stop waiting after five seconds if MySQL does not accept a connection.
   connectTimeout: 5000,
   connectionLimit: 10,
