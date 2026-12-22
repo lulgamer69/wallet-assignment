@@ -1,202 +1,186 @@
 # Wallet Management System
 
-Use `GET /health` to check whether the API is running, `POST /setup` to create a wallet, and `POST /transact/:walletId` to credit or debit it. Use `GET /transactions` to read its history and `GET /wallet/:id` to see its current balance and details.
+A two-page wallet app for the Full Stack Dev Hiring Challenge. It creates a wallet, records credits and debits, and keeps a ledger of each balance change. React and Vite power the interface, Express exposes the API, and MySQL stores the balances and transaction history.
 
-## Run the React wallet page
+[Run locally](#run-locally) · [API reference](#api-reference) · [Implementation decisions](#implementation-decisions) · [Reviewer walkthrough](#reviewer-walkthrough) · [Deployment](#deployment)
 
-Use Node.js 22.12 or newer for both projects. The frontend build and the API’s exact-decimal JSON handling need a current Node.js runtime.
+## What I built
 
-The Wallet page expects the backend at `http://127.0.0.1:3000` by default. If your backend is already listening on another port, copy `frontend/.env.example` to `frontend/.env` and set `VITE_API_URL` to that backend URL. Restart Vite after changing the file.
+| Page | What reviewers can try |
+| --- | --- |
+| **Home** (`/`) | Create a wallet with a name and optional opening balance. Add or spend money, inspect the balance and totals, hide or reveal the balance, copy the wallet ID, and open the latest three transactions. Use **New wallet** to start a separate wallet. |
+| **Transactions** (`/transactions`) | Search history, filter by Credit or Debit, sort by date or amount, step through pages of five, open transaction details, and export the matching records to CSV. |
 
-From the assignment folder, run:
+The browser saves the active wallet ID in `localStorage` and fetches the current wallet from the API on reload. Creating a new wallet selects its new ID. Previously created wallets and their histories remain in MySQL. The interface supports light and dark themes and uses a drawer for navigation on smaller screens.
+
+## Run locally
+
+### Prerequisites
+
+- **Node.js 22.12 or newer** with npm. The project uses `JSON.rawJSON` and the original numeric source text provided by `JSON.parse`.
+- **MySQL 8** running locally or reachable from the API machine, plus access to a MySQL client.
+- A recent browser that supports those JSON features, such as current Chrome or Edge.
+
+### 1. Initialize MySQL
+
+From the repository root, run the schema using a MySQL administrator or another account with permission to create the database and tables. The command prompts for the password.
+
+```sh
+mysql --host=127.0.0.1 --port=3306 --user=root --password --execute="SOURCE backend/database/schema.sql"
+```
+
+The script creates `wallet_management`, `wallets`, and `transactions`. It can be applied again to the same local database without deleting existing rows. Open the schema here. [MySQL schema](backend/database/schema.sql)
+
+Create or reuse a MySQL account for the API. It needs `SELECT` and `INSERT` on both tables and `UPDATE` on the `wallets.balance` column. Use the account's actual host and credentials in the next step.
+
+### 2. Configure and start the API
+
+Open a terminal from the repository root. Copy the example only if `backend/.env` does not already exist.
 
 ```powershell
+cd backend
+Copy-Item .env.example .env
+npm ci
+```
+
+On macOS or Linux, use `cp .env.example .env` for the copy. Open `backend/.env` and fill in the database username and password.
+
+```dotenv
+PORT=3000
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_USER=your_mysql_user
+DB_PASSWORD=your_mysql_password
+DB_NAME=wallet_management
+```
+
+Then start Express from `backend`.
+
+```sh
+npm run dev
+```
+
+`npm start` also runs the server and skips automatic restarts. Look for the HTTP listener message followed by **Startup query passed**. [API health](http://127.0.0.1:3000/health) returns `{"status":"ok"}` when Express is responding. The startup query or a wallet API call verifies MySQL connectivity separately. [Backend environment template](backend/.env.example)
+
+### 3. Start the frontend
+
+Open a second terminal from the repository root.
+
+```sh
 cd frontend
 npm ci
 npm run dev
 ```
 
-Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Run `npm run build` to check the production bundle. Use a current Chromium or Firefox browser with JSON source-text support.
+Open the [local Wallet app](http://127.0.0.1:5173). Vite defaults to port `5173` and the frontend defaults to the API at `http://127.0.0.1:3000`. If the API uses a different port, copy `frontend/.env.example` to `frontend/.env`, set `VITE_API_URL` to the API origin, and restart Vite. To build static assets, run `npm run build` from `frontend`. The output goes to `frontend/dist`. [Frontend environment template](frontend/.env.example)
 
-### Explain the Wallet page in an interview
+### Setup troubleshooting
 
-- The first visit shows a setup form. React reads the name and optional opening balance, then calls `POST /setup`.
-- React saves just the returned wallet ID in `localStorage`. When the browser reloads, it uses that ID with `GET /wallet/:id` to get the latest balance from the server.
-- Credit sends a positive amount and Debit sends a negative amount to `POST /transact/:walletId`. The page updates from the balance in the response. It keeps the original decimal digits and leaves the money arithmetic to MySQL.
-- The form disables submission while a request is pending. If a request fails, it shows the error and keeps the previously confirmed balance on screen.
-
-## Run the backend locally
-
-From this folder, run:
-
-```powershell
-cd backend
-npm ci
-npm run dev
-```
-
-`npm ci` installs the versions recorded in the lockfile. Nodemon restarts the API when you edit the source code. Use `npm start` to run the API without automatic restarts.
-
-Open [http://127.0.0.1:3000/health](http://127.0.0.1:3000/health). The API responds with HTTP 200 and `{"status":"ok"}`.
-
-The server reads `PORT` from the environment and defaults to `3000`. It listens on `127.0.0.1` for local development. Copy `backend/.env.example` to `backend/.env` and enter the settings for a MySQL account that can read `wallet_management`, insert into its two tables, and update `wallets.balance`. Do not commit `.env`; it contains machine-specific credentials.
-
-## Create a wallet
-
-With the backend running, send a JSON request to `POST /setup`. The endpoint uses Node.js 22 or newer to preserve the original digits of JSON numbers.
-
-```powershell
-$body = @{ name = 'Wallet A'; balance = 20.5612 } | ConvertTo-Json
-Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:3000/setup' -ContentType 'application/json' -Body $body
-```
-
-The response is HTTP 200 with `id`, `balance`, `transactionId`, `name`, and a UTC `date`. Both IDs are strings. Leave out `balance` to start at zero. The route returns HTTP 400 if the name is empty after trimming, is longer than 255 characters, or if the balance is negative, quoted, too large for the database, or has more than four decimal places. Send the balance in ordinary decimal notation.
-
-| Step | How to explain it |
+| Symptom | What to check |
 | --- | --- |
-| Read and validate | `wallet.routes.js` checks the name and reads the original digits of the amount. It catches bad inputs before it asks MySQL to write anything. |
-| Borrow one connection | `wallet.service.js` takes one connection from the pool. Both inserts must use that connection because MySQL tracks a transaction on a single connection. |
-| Write both rows | The first insert creates the wallet. The second uses its new ID to record a CREDIT with the description `Setup`. The opening entry copies the wallet's balance and date. |
-| Commit or roll back | Commit saves both rows before the API returns success. If the second insert fails, rollback cancels the first insert too. The service releases the connection when it finishes. |
-| Keep money exact | The route passes the original digits to MySQL as text. MySQL stores the amount in an exact decimal column. The route sends the stored amount back as a JSON number without doing floating-point math. |
+| Express starts, and wallet requests fail | Check the separate MySQL startup result. Verify that MySQL is running and that `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, and `DB_NAME` match your local setup. |
+| MySQL rejects credentials or permissions | Confirm the account's host entry and table grants. Apply the schema with a schema administrator before starting the runtime account. |
+| Startup logs `PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED` | For local MySQL password authentication that requires it, set `DB_SERVER_PUBLIC_KEY` to the server's trusted public PEM key. A MySQL administrator can check `SHOW STATUS LIKE 'Caching_sha2_password_rsa_public_key';` in an authenticated session. Keep the BEGIN and END lines in a quoted multiline environment value. |
+| A port is occupied | Change the backend `PORT` and update `VITE_API_URL`, or start Vite on another port with `npm run dev -- --port 5174`. |
+| A saved wallet returns `404` | This typically happens when the browser still holds an ID from a different database. Home clears the stale wallet ID and shows setup so you can create a demo wallet. |
 
-On another machine, grant the backend account the listed read, insert, and balance-update permissions after creating the schema.
+## API reference
 
-## Credit or debit a wallet
+The local API origin is `http://127.0.0.1:3000`. Send `Content-Type: application/json` for writes. Core API money fields use JSON numbers in ordinary decimal notation. IDs are system-generated and returned as strings. Timestamps are serialized as ISO 8601 UTC strings. The summary endpoint returns its decimal fields as strings.
 
-Use the ID returned by `POST /setup` in the URL. A positive `amount` is a credit and a negative amount is a debit.
+| Endpoint | Input | Successful response |
+| --- | --- | --- |
+| `POST /setup` | `name` and optional `balance`. A missing balance starts at zero. | `200` with `id`, `name`, `balance`, `transactionId`, and `date`. Creates the wallet and its opening `Setup` credit together. |
+| `POST /transact/:walletId` | A signed, nonzero `amount` and a nonempty `description`. Positive credits the wallet, negative debits it. | `200` with `balance` and `transactionId` after the balance update and ledger insert commit. |
+| `GET /wallet/:id` | Wallet ID in the path. | `200` with `id`, `name`, `balance`, and the creation `date`. |
+| `GET /transactions?walletId=…&skip=0&limit=25` | Required `walletId`, optional `skip` with default `0`, and optional `limit` from `1` to `100` with default `25`. | `200` with an array of `id`, `walletId`, `amount`, `balance`, `description`, `date`, and `type`. Each `balance` is the balance immediately after that entry. |
+| `GET /wallet/:id/summary` | Wallet ID in the path. | `200` with `credit`, `debit`, and `openingBalance`. Credit includes the opening entry, debit is the positive total spent, and opening balance is the last recorded balance before the current UTC month or `null`. |
+| `GET /health` | None. | `200` with `{"status":"ok"}` for the Express process. |
+
+History is ordered by date descending, then by transaction ID descending for matching timestamps. A valid ID with no matching history or an offset beyond the last page returns `[]`.
+
+### API smoke test
+
+Run this PowerShell example with the API and MySQL running. It creates a fresh test wallet and uses its returned ID.
 
 ```powershell
-$walletId = '1' # Replace with the ID returned by POST /setup.
-$body = @{ amount = -2.4001; description = 'Purchase' } | ConvertTo-Json
-Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:3000/transact/$walletId" -ContentType 'application/json' -Body $body
+$api = 'http://127.0.0.1:3000'
+$wallet = Invoke-RestMethod -Method Post -Uri "$api/setup" -ContentType 'application/json' -Body '{"name":"Reviewer demo","balance":200.0000}'
+$walletId = $wallet.id
+
+Invoke-RestMethod -Method Post -Uri "$api/transact/$walletId" -ContentType 'application/json' -Body '{"amount":0.2500,"description":"Demo credit"}'
+Invoke-RestMethod -Method Post -Uri "$api/transact/$walletId" -ContentType 'application/json' -Body '{"amount":-20.5612,"description":"Demo debit"}'
+
+Invoke-RestMethod -Uri "$api/wallet/$walletId"
+Invoke-RestMethod -Uri "$api/wallet/$walletId/summary"
+Invoke-RestMethod -Uri "$api/transactions?walletId=$walletId&skip=0&limit=10"
 ```
 
-A successful request returns HTTP 200 with the new `balance` and the `transactionId` as a string. Send a non-zero JSON number with up to four decimal places and a nonempty description. A valid ID for a missing wallet returns 404. Invalid input or a result outside the supported balance range returns 400.
-
-**No overdrafts.** If a wallet has ₹200, a ₹500 debit returns HTTP 409 with an insufficient-balance message. The wallet stays at ₹200 and no transaction is saved. The API checks the exact decimal balance while holding the MySQL row lock, so simultaneous debits cannot spend the same funds. Spending the full available balance is allowed and leaves zero. Existing negative balances can still receive credits.
-
-| Step | How to explain it |
-| --- | --- |
-| Lock the wallet | `SELECT ... FOR UPDATE` makes another request for that wallet wait. It then sees the updated balance after the first request finishes. |
-| Do the math in MySQL | The route preserves the original digits of the amount. MySQL adds the amount using exact decimal arithmetic and the service checks that the result fits the balance column. |
-| Record the change | The same connection updates the wallet and inserts the history row with the amount, description, type, and balance after the change. |
-| Commit or roll back | The database saves both writes together. If the history insert fails, the wallet balance update is undone and the console reports the MySQL error code. |
-
-The local backend account has permission to update the `balance` column on `wallets` as well as its existing read and insert permissions.
-
-## List wallet transactions
-
-Send this GET request in Postman with the ID returned by `POST /setup`. The request has no body.
-
-```text
-GET http://127.0.0.1:3000/transactions?walletId=1&skip=0&limit=10
-```
-
-- `walletId` is required. It tells MySQL which wallet to look up.
-- `skip` is how many matching rows to pass over. It defaults to 0.
-- `limit` accepts 1 to 100 rows and defaults to 25. With `limit=10`, use `skip=10` for the second page. Requests above 100 return HTTP 400.
-
-The endpoint returns HTTP 200 and an array. Each entry has `id`, `walletId`, `amount`, `balance`, `description`, `date`, and `type`. The IDs are strings, the amounts are JSON numbers, and the date is in UTC. An empty page or a valid ID with no history returns `[]`. Invalid parameters return HTTP 400.
-
-In an interview, explain the query in three steps. First, `WHERE` keeps only rows for that wallet. Second, `ORDER BY` puts the newest date first and uses the higher transaction ID first when dates match. Third, `LIMIT` and `OFFSET` tell MySQL which page to return, so Express only receives that page. The existing history index follows the same wallet, date, and ID order.
-
-## Get wallet details
-
-In Postman, send a GET request with no body. Replace `1` with the ID returned by `POST /setup`. Use the port shown in your backend startup message.
-
-```text
-GET http://127.0.0.1:3000/wallet/1
-```
-
-A successful request returns HTTP 200 with the wallet's `id`, `name`, current `balance`, and creation `date`. The ID is a string, the balance is a JSON number, and the date is in UTC. An invalid ID returns HTTP 400. A well-formed ID with no matching wallet returns HTTP 404.
-
-In an interview, explain that Express reads the ID from the URL and validates it before asking MySQL. The service uses the wallet's primary key to look up one row and reads the current balance straight from that row. It uses the existing connection pool for this single read. The route then sends the four fields or returns 404 if MySQL finds no match.
-
-## Get the Home wallet summary
-
-`GET /wallet/:id/summary` returns lifetime totals for the Current Balance and Quick Insights panels in a single request. It accepts the same wallet ID as `GET /wallet/:id`. For example, `GET /wallet/1/summary` returns HTTP 200 with a body like this:
+The final balance is **₹179.6888**. History has three entries in newest-first order. The debit appears first, followed by the credit and the setup entry. The summary is:
 
 ```json
 {
-  "credit": "250.0000",
-  "debit": "50.0000",
-  "openingBalance": "180.0000"
+  "credit": "200.2500",
+  "debit": "20.5612",
+  "openingBalance": null
 }
 ```
 
-`credit` includes the initial funding entry. `debit` is the positive total spent. `openingBalance` is the last balance recorded before the current UTC month, or `null` if there is no earlier entry. Monetary fields use decimal strings to preserve four-place precision. An invalid ID returns HTTP 400 and an unknown wallet returns HTTP 404.
+A further debit of `-500` should return `409`. Fetch the balance and history again to verify that the balance is still `179.6888` and history still contains three entries.
 
-## Explain the code in an interview
+### Error responses
 
-| File | What it does in plain English |
+| Status | Example |
 | --- | --- |
-| `src/server.js` | Loads settings with dotenv, checks that the port is valid, and starts the API. It logs whether the HTTP listener opens, then checks MySQL separately. If it cannot open the port, it logs the reason and exits with an error code. |
-| `src/app.js` | Builds the Express app and puts its steps in order. The CORS middleware sets headers that let a browser on a local frontend origin read the response. The JSON middleware reads JSON request bodies. The health route returns a small success response. |
-| `src/middleware/errorHandler.js` | Receives errors that Express passes along. For example, malformed JSON becomes a 400 response. An unexpected error becomes a generic 500 response so the caller does not see internal details. |
-| `src/config/database.js` | Defines a shared connection pool using `mysql2/promise`. Future database code can await queries using this pool. It opens connections when needed, reuses idle connections, and queues new work when all ten connections are busy. |
+| `400 Bad Request` | Malformed JSON, invalid ID format, missing name or description, zero transaction amount, more than four fractional digits, or a result outside the stored balance range. |
+| `404 Not Found` | A well-formed wallet ID is missing on a detail, summary, or transaction write request. |
+| `409 Conflict` | The requested debit would overdraw the wallet. The balance and history are preserved. |
+| `413 Payload Too Large` | The request exceeds the JSON body limit. |
+| `503 Service Unavailable` | The database connection pool's queue is full. |
 
-When you request `/health`, Express runs the cache-control middleware, then CORS, then the health route. The wallet routes parse their own JSON bodies so money amounts keep their original digits. If middleware detects an error, Express skips the normal route and goes to the error handler. The app and server live in separate files so other code can import the app without opening a network port.
+Error responses use an `error` message. Unexpected backend errors return a generic `500` response.
 
-`/health` checks the API process and works without a MySQL connection. Confirming MySQL access requires a running server and valid credentials.
+## Implementation decisions
 
+I built the schema and the core wallet endpoints first, then connected the setup form and Home dashboard. Once a wallet could be restored and updated from the API, I added transaction history, export, and the responsive layouts. This order let me verify the money and history behavior before working on presentation.
 
-## MySQL connection
-
-When the backend starts, dotenv loads the host, port, username, password, and database name from `backend/.env`. Shell values take priority, which is useful when you temporarily test a different setting. Use a dedicated least-privilege MySQL account with access to this project's database and the required table operations. If the server requires it, configure the trusted public login key through `DB_SERVER_PUBLIC_KEY`; never commit credentials or private keys.
-
-The backend gives those settings to `mysql2/promise`. A pool keeps connections available for later queries. It opens its first connection when the startup check runs `SELECT 1`. If MySQL answers, we know the backend reached the server, logged in, and opened the configured database.
-
-For a fresh local MySQL setup using `caching_sha2_password`, an administrator can retrieve the public login key by running `SHOW STATUS LIKE 'Caching_sha2_password_rsa_public_key';` in an authenticated local session. Put the full PEM text, including the BEGIN and END lines, in a quoted multiline `DB_SERVER_PUBLIC_KEY` value in `.env`.
-
-Read the two startup messages separately:
-
-| Console message | What it means |
+| Challenge | What I changed |
 | --- | --- |
-| `[Backend] Listening on http://127.0.0.1:3000` | Express opened the port and can accept HTTP requests. |
-| `[Backend] Failed (EADDRINUSE)` | Another process already has the port. Stop that process or change `PORT`. |
-| `[Database] Connected to MySQL. Startup query passed.` | MySQL accepted the login and answered the startup query. |
-| `[Database] Failed (ECONNREFUSED)` | MySQL refused the connection. Check that the service is running and that the host and port are right. |
-| `[Database] Failed (ER_ACCESS_DENIED_ERROR)` | MySQL rejected the login. Check the username and password. |
+| **Preserving four decimal places** | MySQL uses `DECIMAL(19, 4)` for amounts and balances. The request parser keeps the original decimal digits, and `JSON.rawJSON` writes them as numeric JSON tokens. The frontend uses `BigInt` in ten-thousandths for comparisons and sorting. The form verifies Indian grouping before stripping commas, so `40,02,020.9090` is accepted and sent exactly as `4002020.9090`. |
+| **Preventing concurrent overdrafts** | A debit takes a row lock with `SELECT … FOR UPDATE`, computes the next exact balance, and rejects an overdraft while holding the lock. The next request waits and sees the committed balance. The frontend also checks its latest loaded balance for quick feedback. |
+| **Keeping the balance and ledger in sync** | The balance update and history insert share one InnoDB transaction and one pooled connection. A failed insert rolls back the balance update. Setup uses the same transaction pattern for the wallet and opening ledger entry. |
+| **Keeping Home light as history grows** | Home requests three recent entries and a separate summary with totals. The wallet/date/ID index supports the recent-history lookup. The summary also provides the earlier balance used for the optional month-to-date comparison on Home. |
+| **Matching the CSV to what the reviewer sees** | The Transactions page loads history in batches of up to 100. The table and export reuse the same searched, filtered, and sorted list. The table shows five entries at a time. The CSV exports all matches across pages in the selected order. Clear the search and choose **All** to export the complete history. |
+| **Keeping feedback from moving the dashboard** | The first transaction confirmation appeared inside the form and could push recent history below the visible area. Confirmation now appears in a temporary notification outside the grid. Desktop spacing compacts in shorter windows, and the narrow layout keeps navigation in view while the content area remains accessible. |
 
-If MySQL fails the startup check, `/health` can still confirm that the HTTP process is running. The database message tells you the result of the startup check. The logs leave passwords and raw driver errors out.
+Wallet balances are authoritative on the server. The browser updates from the committed response and refreshes the summary and history. When a write times out or the connection drops, the page asks the user to check their wallet before retrying because the outcome may be uncertain.
 
-## MySQL schema
+### Where to review the code
 
-Run the schema once from the assignment folder with a MySQL account allowed to create the database and its tables. The client prompts for your password.
-
-```powershell
-mysql --host=127.0.0.1 --port=3306 --user=root --password --execute "SOURCE backend/database/schema.sql"
-```
-
-The script creates the `wallet_management` database and its two tables if they are missing. It can be run again without deleting data. In your local `backend/.env`, set `DB_NAME=wallet_management` and use the connection details for your own MySQL account.
-
-| Part | How to explain it |
+| Area | Responsibilities |
 | --- | --- |
-| `wallets` | One row per wallet. It stores the owner’s display name, current balance, and creation time. |
-| `transactions` | One row per balance change. It stores the wallet ID, signed amount, description, type, and the balance after the change. Older rows keep their original balances as later transactions happen. |
-| `DECIMAL(19, 4)` | Stores up to 19 digits total, with four after the decimal point. MySQL uses exact decimal arithmetic for values such as `20.5612`. |
-| Primary and foreign keys | MySQL generates the IDs. The primary key identifies one row. The foreign key prevents an entry from pointing to a missing wallet and prevents deleting a wallet while it has history. |
-| Amount check | Credits must be zero or positive. Debits must be negative. Zero lets the opening entry represent a wallet created without a deposit. |
-| History index | MySQL can look up one wallet’s recent entries in date order. The ID breaks ties when two entries share a timestamp. |
-| InnoDB | Supports database transactions. The transaction endpoint locks the wallet row and commits the balance update and history entry together so concurrent requests cannot overwrite each other’s changes. |
+| Database schema and service | The `wallets` and `transactions` tables, foreign key, history index, exact decimal arithmetic, row locking, and transaction boundaries. [Schema](backend/database/schema.sql) · [Wallet service](backend/src/services/wallet.service.js) |
+| Express API | Starts the listener, loads the environment, configures CORS, validates requests, and maps failures to HTTP responses. [Server](backend/src/server.js) · [App](backend/src/app.js) · [Wallet routes](backend/src/routes/wallet.routes.js) |
+| Home and API client | Wallet creation, ID persistence, Add Money and Spend Money, notifications, summary, and recent history. [Home flow](frontend/src/App.jsx) · [Wallet cards](frontend/src/HomeWalletCards.jsx) · [API client](frontend/src/walletApi.js) |
+| Transaction history and formatting | History search, filter, exact sort, pagination, transaction details, CSV generation, and Indian currency display. [Transactions](frontend/src/Transactions.jsx) · [Money helpers](frontend/src/walletMoney.js) |
 
-Both tables store timestamps in UTC with millisecond precision. `POST /setup` returns generated IDs as strings to match the assignment.
+## Reviewer walkthrough
 
-## Transactions page
+1. Open Home, create a wallet with **₹200**, and reload. Confirm that the browser restores the same wallet and balance.
+2. Try to spend **₹500**. Check for **Insufficient balance**, a balance of ₹200, and only the original setup entry in history.
+3. Add **₹500.25**, then spend **₹20.5612**. The balance should become **₹679.6888**. Check the amount and balance after each transaction in the history.
+4. Add enough demo entries to exceed five. On Transactions, select **Credit** and **Amount: high to low**, visit page two, then export. The CSV should contain every matching credit in descending amount order. Clear the search and filter to export the whole ledger.
+5. Return to Home and test the copy button, balance visibility, appearance toggle, and narrow-screen navigation.
 
-The sidebar opens the Transactions page for the saved wallet. Search matches the description, type, ID, amount, or date. Filter by Credit or Debit, sort by date or amount in either direction, and use Previous and Next to move between pages. Export CSV downloads every matching row across all pages in the selected order. Clear the search and select All to export the complete history.
+I checked the decimal input cases in Chrome and against an isolated Express/MySQL database, including grouped input, zero, five decimal places, and a stale browser balance. I also checked that concurrent debits cannot spend the same funds, that history and pagination still work after writes, and that the CSV follows the active search, filter, and sort. The production frontend build was verified with Vite.
 
-For an interview, explain that the API returns transactions in pages. The frontend requests batches until it reaches the end, then searches, sorts, and paginates that full collection. It compares amounts as exact integer ten-thousandths. Home uses the summary endpoint for its totals and compares the current balance with the opening balance when available. The table and CSV use the same sorted, filtered results. The table displays one page at a time.
+## Deployment
 
-The existing API uses offset pagination. Changes made concurrently while history is being fetched can affect the result. Reload the page to refresh it.
+The default configuration runs locally. The hosted demo uses the same four core API routes and the two frontend routes.
 
-## Deployment checklist
+1. **Database.** Provision MySQL 8 for demo data. Apply the schema with an administrator. If the provider assigns a database or forbids `CREATE DATABASE`, apply the table definitions in the assigned database and set `DB_NAME` to match it. Configure verified TLS in the pool if the provider requires TLS.
+2. **Backend.** Run from `backend` with `npm ci --omit=dev` and `npm start`. Set the supplied `PORT` and the database environment variables. The current listener binds to `127.0.0.1` and CORS allows local frontend origins. For a hosted deployment, configure the host's required bind address and add the hosted frontend's exact HTTPS origin to the CORS configuration. Verify `/health` and a wallet request afterward.
+3. **Frontend.** Set `VITE_API_URL` to the public HTTPS API origin before running `npm ci` and `npm run build` from `frontend`. Publish `frontend/dist`. Configure the host to serve `index.html` for application routes so refreshing `/transactions` works.
+4. **Submission handoff.** The challenge asks for a private GitHub repository with reviewer access, the live frontend and API URLs, and a short recording explaining the app and the code. Use demo wallets for the hosted walkthrough. The API has no authentication as specified by the challenge. Keep database credentials and local environment files out of Git.
 
-The app currently runs locally. Follow these steps when preparing the hosted demo.
-
-1. **MySQL.** Provision a MySQL 8 database for demo data. Apply `backend/database/schema.sql` using a schema administrator. If your provider assigns the database name or forbids `CREATE DATABASE`, select the assigned database and apply the two table definitions there. Give the API account read access to both tables, insert access to both tables, and permission to update `wallets.balance`.
-2. **Backend hosting changes.** The current server binds to `127.0.0.1` and allows local frontend origins. Before deploying, make the bind address configurable and use the address required by the host, commonly `0.0.0.0`. Add the hosted frontend’s exact HTTPS origin to the backend’s CORS allowlist. If the MySQL host requires TLS, configure certificate verification in the connection pool.
-3. **Backend service.** Use `backend` as the working directory. Set the host-provided `PORT` and configure `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, and `DB_NAME` in the host’s environment settings. Set `DB_SERVER_PUBLIC_KEY` only if the connection setup requires it. Build with `npm ci --omit=dev` and start with `npm start`. Check that `GET /health` returns HTTP 200, then run a wallet request to verify the database connection.
-4. **Frontend hosting.** Use `frontend` as the working directory. Set `VITE_API_URL` to the backend’s public HTTPS origin before running `npm ci` and `npm run build`. Publish `frontend/dist` and configure an SPA fallback to `index.html` so refreshing `/transactions` works.
-5. **Submission checks.** Verify wallet setup, reload, credit, debit, an insufficient-balance rejection, history pagination and sorting, and CSV export using demo data. Add the final frontend and API URLs to this README. Keep the GitHub repository private, keep credentials out of it, and leave the hosted demo APIs accessible without authentication as required by the assignment.
+The history API uses offset pagination and the Transactions page gathers those pages client-side to support full-list export. A write from another client while history is loading can shift offsets. Reloading retrieves a fresh list.

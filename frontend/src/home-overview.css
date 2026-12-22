@@ -462,7 +462,7 @@
   .home-move .wallet-form label { margin-top: 15px; }
   .shell--home :is(.home-details, .home-insights) { padding-block: 10px; }
   .home-details dl > div { min-height: 24px; }
-  .shell--home .home-recent { padding-block: 10px; }
+  .shell--home .home-recent { padding-block: 8px; }
   .home-recent-header { margin-bottom: 6px; }
   .home-recent th { padding-block: 7px; }
   .home-recent td { padding-block: 4px; }
