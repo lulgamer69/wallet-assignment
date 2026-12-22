@@ -107,7 +107,7 @@ async function listTransactions(walletId, skip, limit) {
 
   // Filter by wallet before taking a page. Sort by the numeric ID when dates
   // tie so two transactions created in the same millisecond stay in order.
-  // Pass the page numbers as digit strings for MySQL's integer LIMIT arguments.
+  // The route validates these as safe integers; inline them for TiDB pagination compatibility.
   const [rows] = await pool.execute(`
     SELECT CAST(t.id AS CHAR) AS id,
            CAST(t.wallet_id AS CHAR) AS walletId,
@@ -115,8 +115,8 @@ async function listTransactions(walletId, skip, limit) {
     FROM transactions AS t
     WHERE t.wallet_id = CAST(? AS UNSIGNED)
     ORDER BY t.created_at DESC, t.id DESC
-    LIMIT ? OFFSET ?
-  `, [walletId, String(limit), String(skip)]);
+    LIMIT ${limit} OFFSET ${skip}
+  `, [walletId]);
   return rows;
 }
 
