@@ -14,9 +14,10 @@ app.use((req, res, next) => {
 
 // Middleware runs in registration order. Each function can respond or pass
 // control to the next one. CORS tells browsers which origins can read responses.
-// Match local frontend hosts on any development port.
+// Support local development and the deployed frontend's exact origin.
 const localOrigin = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
-app.use(cors({ origin: localOrigin }));
+const frontendOrigin = process.env.FRONTEND_ORIGIN?.trim();
+app.use(cors({ origin: frontendOrigin ? [localOrigin, frontendOrigin] : localOrigin }));
 
 // Wallet routes read their own JSON bodies to preserve the exact money amounts.
 app.use(walletRouter);
