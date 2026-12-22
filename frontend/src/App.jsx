@@ -164,14 +164,13 @@ function WalletDetails({ wallet, onError }) {
   );
 }
 
-function RecentTransactions({ wallet, revision, balanceHidden, onViewAll, onError, clearError }) {
+function RecentTransactions({ wallet, walletId, revision, balanceHidden, onViewAll, onError, clearError }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState(null);
   const detailsRef = useRef(null);
-  const walletId = wallet.id;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -187,6 +186,8 @@ function RecentTransactions({ wallet, revision, balanceHidden, onViewAll, onErro
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [walletId, revision, attempt, onError]);
+
+  if (!wallet) return null;
 
   return (
     <section className="panel home-recent dashboard-ledger" aria-labelledby="recent-heading">
@@ -358,7 +359,11 @@ export default function App() {
 
   const isTransactions = page === 'transactions';
   // One small summary response feeds both the balance totals and the insights.
-  const walletSummary = useWalletTotals(isTransactions ? null : wallet?.id, revision, reportError);
+  const walletSummary = useWalletTotals(
+    isTransactions || loadError ? null : (wallet?.id || restoreId),
+    revision,
+    reportError,
+  );
 
   return (
     <div className={`shell shell--dashboard ${isTransactions ? 'shell--transactions' : 'shell--home'}`} data-theme={theme}>
@@ -417,7 +422,9 @@ export default function App() {
             <QuickInsights summary={walletSummary} hidden={balanceHidden} />
           </>}
         </div>
-        {wallet && <RecentTransactions key={wallet.id} wallet={wallet} revision={revision} balanceHidden={balanceHidden} onError={reportError} clearError={clearError}
+        {!isTransactions && (wallet || (restoreId && !loadError)) && <RecentTransactions
+          key={wallet?.id || restoreId} wallet={wallet} walletId={wallet?.id || restoreId}
+          revision={revision} balanceHidden={balanceHidden} onError={reportError} clearError={clearError}
           onViewAll={event => navigate(event, 'transactions')} />}
         </>}
       </main>

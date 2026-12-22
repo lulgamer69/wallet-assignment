@@ -17,7 +17,7 @@ app.use((req, res, next) => {
 // Support local development and the deployed frontend's exact origin.
 const localOrigin = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
 const frontendOrigin = process.env.FRONTEND_ORIGIN?.trim();
-app.use(cors({ origin: frontendOrigin ? [localOrigin, frontendOrigin] : localOrigin }));
+app.use(cors({ origin: frontendOrigin ? [localOrigin, frontendOrigin] : localOrigin, maxAge: 600 }));
 
 // Wallet routes read their own JSON bodies to preserve the exact money amounts.
 app.use(walletRouter);
